@@ -1148,3 +1148,43 @@ dl.facts dd {
   display: block;
   margin: auto;
 }
+
+/* ---------- share ---------- */
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
+}
+.share-btn {
+  min-height: 36px;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+.share-dialog {
+  width: min(560px, calc(100vw - 2rem));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  padding: 1.25rem;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+.share-dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.share-dialog input {
+  font-size: 0.85rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.share-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0;
+}
+.share-banner span:not(.spinner) {
+  flex: 1 1 14rem;
+}

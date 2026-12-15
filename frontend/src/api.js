@@ -49,14 +49,25 @@ export async function loadLiveMarket(profile, ownedTickers, n, onProgress = () =
   });
   const tickers = scr.candidates.map((c) => c.ticker);
   if (!tickers.length) throw new Error('No stocks matched your filters. Allow more sectors or relax the values screens.');
+  return loadLiveTickers(tickers, onProgress, { candidates: scr.candidates, notes: scr.notes || [] });
+}
+
+/**
+ * Load an exact list of tickers (no screening): history → quotes → risk-free.
+ * Used after screening, and to rebuild a shared setup with the same stocks.
+ */
+export async function loadLiveTickers(tickers, onProgress = () => {}, { candidates = [], notes = [] } = {}) {
   onProgress(`Downloading monthly returns for ${tickers.length} stocks and SPY…`);
   const hist = await api.history(tickers);
   onProgress('Fetching latest prices and dividend yields…');
   const kept = Object.keys(hist.series);
-  const [quotes, rf] = await Promise.all([api.quote(kept), api.riskfree().catch(() => ({ rf: null }))]);
+  const [quotes, rf] = await Promise.all([
+    kept.length ? api.quote(kept) : Promise.resolve({ quotes: {}, dropped: [] }),
+    api.riskfree().catch(() => ({ rf: null })),
+  ]);
   const months = hist.months;
   const market = months.map((month, i) => ({ month, ret: hist.market.returns[i] }));
-  const info = Object.fromEntries(scr.candidates.map((c) => [c.ticker, c]));
+  const info = Object.fromEntries(candidates.map((c) => [c.ticker, c]));
   const dropped = [...hist.dropped, ...quotes.dropped];
   const stocks = [];
   for (const t of kept) {
@@ -81,6 +92,7 @@ export async function loadLiveMarket(profile, ownedTickers, n, onProgress = () =
       returns: months.map((month, i) => ({ month, ret: hist.series[t][i] })).filter((r) => r.ret !== null),
     });
   }
+  if (!stocks.length) throw new Error('None of the stocks could be loaded from Yahoo Finance.');
   return {
     source: 'live',
     market,
@@ -89,6 +101,6 @@ export async function loadLiveMarket(profile, ownedTickers, n, onProgress = () =
     rfSource: rf.rf != null ? rf.source : 'default 4% (T-bill rate unavailable)',
     asOf: hist.asOf,
     dropped,
-    notes: scr.notes || [],
+    notes,
   };
 }

@@ -21,6 +21,10 @@ A portfolio builder for student investment clubs. A club describes its goals and
    Weights become whole shares, and the page shows holdings or trades, sector bars, binding limits (the gain from loosening each, found by re-solving), risk charts and a copyable trade list. If no portfolio is possible, it explains why in plain English.
 6. **Decide:** aggressive / balanced / defensive portfolios (they differ only in the beta cap), plus your optimized portfolio and current holdings. They go into a payoff table across bear / base / bull with editable returns and probabilities, scored by EMV, maximax and maximin, with a one-sentence summary.
 
+## Sharing a setup
+
+Everything a person enters is saved only in their own browser. To show someone your work, click **Share** at the top of the page and send the link. It carries your setup, limits, holdings, scenarios and current step inside the link itself, so nothing is stored on a server. For live stocks, the link lists the tickers and the other person's browser downloads fresh prices for them. Uploaded CSV data is too big for a link, so it isn't included. Links are validated on open: every field is checked and clamped, so a tampered link can't break the app.
+
 ## Setup
 
 You need Node 18+ and Python 3.10+.
@@ -116,6 +120,7 @@ frontend/
       parsers.js       holdings and Yahoo CSV parsers
       decision.js      payoff table, EMV, maximax, maximin
       practice.js      15 simulated stocks
+      share.js         share links: encode, decode, validate
       constants.js     sectors, presets, scenarios
     ui/            one module per step + charts and DOM helpers
     state.js       app state, localStorage, shared derived values

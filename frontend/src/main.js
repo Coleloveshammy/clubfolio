@@ -7,6 +7,7 @@ import { renderStocks } from './ui/stocks.js';
 import { renderForecast } from './ui/forecast.js';
 import { renderOptimize } from './ui/optimize.js';
 import { renderDecide } from './ui/decide.js';
+import { openShareDialog, loadSharedLinkIfAny, renderShareBanner } from './ui/share.js';
 
 const RENDER = { setup: renderSetup, holdings: renderHoldings, stocks: renderStocks, forecast: renderForecast, optimize: renderOptimize, decide: renderDecide };
 const main = document.getElementById('main');
@@ -58,6 +59,8 @@ function render() {
       next ? h('button.btn.primary', { type: 'button', onclick: () => go(next.id) }, `Next: ${next.label} →`) : null
     )
   );
+  const banner = renderShareBanner();
+  if (banner) body.prepend(banner);
   main.replaceChildren(body);
   if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
   if (firstPaint) firstPaint = false;
@@ -79,5 +82,9 @@ document.getElementById('theme-btn').addEventListener('click', () => {
   applyTheme(t);
 });
 
+document.getElementById('share-btn').addEventListener('click', () => openShareDialog().catch((e) => alert(`Could not make a share link: ${e.message}`)));
+
 subscribe(render);
 render();
+loadSharedLinkIfAny();
+window.addEventListener('hashchange', () => loadSharedLinkIfAny());
