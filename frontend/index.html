@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="ClubFolio: build and rebalance a student investment club portfolio with regression forecasts and linear programming." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>ClubFolio · Portfolio builder for investment clubs</title>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="top-inner">
+        <div class="brand">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" /><path d="M8 22l5-6 4 3 7-9" /></svg>
+          <div>
+            <span class="brand-name">ClubFolio</span>
+            <span class="brand-sub" id="club-label">Portfolio builder for investment clubs</span>
+          </div>
+        </div>
+        <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch light or dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+      </div>
+      <nav class="steps" id="steps" aria-label="Steps"></nav>
+    </header>
+    <main id="main" tabindex="-1"></main>
+    <footer class="foot">
+      <p><strong>Not investment advice: educational prototype.</strong> Forecasts come from past returns and simple models; real returns will differ. Live prices are delayed and come from Yahoo Finance via the ClubFolio server.</p>
+      <details>
+        <summary>How we check the math</summary>
+        <ul>
+          <li>The simplex solver is compared with brute-force vertex enumeration on hundreds of random small problems.</li>
+          <li>Branch and bound is compared with trying every subset of holdings.</li>
+          <li>Whole-share rounding is tested on random budgets and never breaks the cash reserve, stock, sector, beta or yield limits.</li>
+          <li>Regression recovers the known betas of the simulated practice stocks.</li>
+          <li>Rebalancing never sells more than the sell limit, and the holdings parser reads Fidelity-style exports.</li>
+        </ul>
+      </details>
+    </footer>
+    <div id="tooltip" class="tooltip" role="status" hidden></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

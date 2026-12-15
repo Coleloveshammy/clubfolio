@@ -103,6 +103,32 @@ export function toWholeShares({ stocks, weights, totalValue: V, limits, currentS
     return true;
   }
 
+  // "At least N holdings, each at least X%": rounding down can leave a holding just
+  // under X. Top it back up, trimming a share from the largest position (which stays
+  // above X) when the budget is short, and keep a change only if every limit holds.
+  if (limits.minHoldings > 0 && limits.minHoldingWeight > 0) {
+    const X = limits.minHoldingWeight * V;
+    for (let i = 0; i < n; i++) {
+      if (weights[i] * V < X - 1e-9 * V || stocks[i].allowed === false || !(stocks[i].price > 0)) continue;
+      const need = Math.ceil((X - value(i)) / stocks[i].price - 1e-9);
+      if (need <= 0) continue;
+      const before = k.slice();
+      for (let guard = 0; guard < 1000 && !fits(i, need); guard++) {
+        let donor = -1;
+        for (let j = 0; j < n; j++) {
+          if (j === i || k[j] <= 0 || value(j) - stocks[j].price < X) continue;
+          if (donor < 0 || value(j) > value(donor)) donor = j;
+        }
+        if (donor < 0) break;
+        k[donor] -= 1;
+      }
+      if (fits(i, need)) {
+        k[i] += need;
+        if (violation(state())) k.splice(0, n, ...before);
+      } else k.splice(0, n, ...before);
+    }
+  }
+
   const order = stocks
     .map((s, i) => i)
     .filter((i) => stocks[i].allowed !== false && stocks[i].price > 0 && stocks[i].mu > rf)
@@ -131,6 +157,26 @@ export function toWholeShares({ stocks, weights, totalValue: V, limits, currentS
   if (finalViolation) warnings.push(`Could not meet the ${finalViolation.type} limit with whole shares.`);
   if (maxSell !== null && st.sold > maxSell * V + tolV) {
     warnings.push(`Whole-share rounding sells ${((st.sold / V) * 100).toFixed(2)}% of the portfolio, slightly over the ${(maxSell * 100).toFixed(1)}% sell limit.`);
+  }
+
+  stocks.forEach((s, i) => {
+    const target = weights[i] * V;
+    if (k[i] === 0 && cur[i] === 0 && target > 1e-6 * V && s.price > target) {
+      warnings.push(`${s.ticker} costs $${s.price.toFixed(2)} a share, more than its $${target.toFixed(0)} target, so it was skipped.`);
+    }
+  });
+  if (limits.minHoldings > 0) {
+    const X = limits.minHoldingWeight || 0;
+    const ok = k.filter((sh, i) => sh > 0 && (sh * stocks[i].price) / V >= X - 1e-9).length;
+    if (ok < limits.minHoldings) {
+      warnings.push(
+        `With whole shares only ${ok} holdings reach ${(X * 100).toFixed(1)}% (you asked for at least ${limits.minHoldings}). A bigger budget or cheaper stocks would help.`
+      );
+    }
+  }
+  const leftover = V - st.spent - limits.cashReserve * V;
+  if (leftover > 0.01 * V) {
+    warnings.push(`About $${leftover.toFixed(0)} above the cash reserve stays uninvested: no whole share of a stock with a forecast above the risk-free rate fits within every limit.`);
   }
 
   const trades = stocks.map((s, i) => ({

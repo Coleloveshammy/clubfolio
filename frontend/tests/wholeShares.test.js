@@ -36,13 +36,13 @@ describe('whole-share rounding', () => {
     const rand = rng(42);
     const presets = Object.values(RISK_PRESETS);
     for (let t = 0; t < 150; t++) {
-      const lim = { ...presets[t % 3], minHoldings: 0 };
+      const lim = { ...presets[t % 3], minHoldings: t % 2 ? 6 : 0, minHoldingWeight: 0.03 };
       const V = Math.round(500 + rand() * 50000);
       const opt = optimizePortfolio({ stocks, limits: lim, binding: false });
       expect(opt.status).toBe('optimal');
       const res = toWholeShares({ stocks, weights: opt.weights, totalValue: V, limits: lim });
       assertWithinLimits(res, V, lim);
-      expect(res.warnings).toEqual([]);
+      expect(res.warnings.filter((w) => /Could not meet/.test(w))).toEqual([]);
     }
   });
 
@@ -55,6 +55,25 @@ describe('whole-share rounding', () => {
     const reserve = lim.cashReserve * V;
     expect(res.cash - reserve).toBeLessThan(250);
     expect(res.cash).toBeGreaterThanOrEqual(reserve - 1e-6);
+  });
+
+  it('explains a stock skipped because one share costs more than its target', () => {
+    const lim = { cashReserve: 0, maxStock: 1, maxSector: 1, maxBeta: 5, minYield: 0 };
+    const pricey = { ...stocks[0], price: 5000 };
+    const res = toWholeShares({ stocks: [pricey, stocks[1]], weights: [0.5, 0.5], totalValue: 2000, limits: { ...lim, maxStock: 0.5 } });
+    expect(res.shares[0]).toBe(0);
+    expect(res.warnings.join(' ')).toMatch(/costs \$5000.00 a share/);
+    expect(res.warnings.join(' ')).toMatch(/stays uninvested/);
+  });
+
+  it('warns when whole shares cannot keep "at least N holdings"', () => {
+    const lim = { ...RISK_PRESETS.aggressive, minHoldings: 10, minHoldingWeight: 0.05 };
+    const opt = optimizePortfolio({ stocks, limits: lim, binding: false });
+    expect(opt.weights.filter((w) => w > 1e-7).length).toBeGreaterThanOrEqual(10);
+    const res = toWholeShares({ stocks, weights: opt.weights, totalValue: 600, limits: lim }); // one $214 AXDF share would be 36%, over the 25% cap
+    expect(res.warnings.join(' ')).toMatch(/you asked for at least 10/);
+    const big = toWholeShares({ stocks, weights: opt.weights, totalValue: 200000, limits: lim });
+    expect(big.warnings.join(' ')).not.toMatch(/you asked for/);
   });
 
   it('rounds toward current shares when rebalancing', () => {
