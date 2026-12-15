@@ -1,0 +1,8 @@
+# Render Blueprint: New → Blueprint → pick this repository.
+services:
+  - type: web
+    name: clubfolio
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true

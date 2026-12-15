@@ -65,6 +65,16 @@ cd backend && uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 FastAPI serves `frontend/dist` at `/` when it exists, so one process serves both. To host the frontend elsewhere, build it with `VITE_API_BASE=https://your-api.example.com` and add that origin to the CORS list in `backend/app/main.py`.
 
+### Put it online (free, on Render)
+
+The repo includes a `Dockerfile` (builds the website, then serves it and the API from one FastAPI server) and a `render.yaml` blueprint.
+
+1. Sign up at https://render.com with your GitHub account.
+2. Choose **New → Blueprint**, give Render access to this repository, and select it.
+3. Click **Apply**. The first build takes a few minutes; you then get a public address like `https://clubfolio-xxxx.onrender.com`.
+
+Every push to `main` redeploys automatically. On the free plan the server sleeps after about 15 minutes without visitors, and the first visit after that takes up to a minute to wake it. Open the site yourself shortly before someone else needs it. If Yahoo Finance ever refuses the server's requests, *Practice data* and *Upload my own* still work, because they run entirely in the browser.
+
 ### Tests
 
 ```bash
