@@ -162,6 +162,26 @@ class MarketData:
                 out[t] = q
         return {"quotes": out, "dropped": dropped, "asOf": self.today.isoformat()}
 
+    def market_caps(self, tickers: list[str]) -> dict[str, float | None]:
+        """Market caps for the size filter: cached, fetched 16 at a time."""
+        out, todo = {}, []
+        for t in tickers:
+            q = self.cache.get("quote", t)
+            if q is not None and not q.get("missing"):
+                out[t] = q.get("marketCap")
+                continue
+            hit = self.cache.get("cap", t)
+            if hit is not None:
+                out[t] = hit.get("cap")
+            else:
+                todo.append(t)
+        if todo:
+            with ThreadPoolExecutor(max_workers=16) as ex:
+                for t, cap in zip(todo, ex.map(yahoo.get_market_cap, todo)):
+                    self.cache.set("cap", t, {"cap": cap})
+                    out[t] = cap
+        return out
+
     # ---------- risk-free ----------
     def riskfree(self) -> dict:
         hit = self.cache.get("riskfree", "IRX")

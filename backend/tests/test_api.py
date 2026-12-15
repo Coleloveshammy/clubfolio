@@ -96,6 +96,7 @@ def test_screen_filters_and_forced(client):
     tickers = [x["ticker"] for x in c]
     assert len(c) == 20 and len(set(tickers)) == 20
     assert tickers[:2] == ["SHOP", "AAPL"]  # must-includes first
+    assert c[0]["sector"] == "Technology"  # not in the S&P list: sector comes from the Yahoo profile
     assert "KO" not in tickers and "NVDA" not in tickers  # avoid wins over consider
     uni = {s["ticker"]: s for s in load_universe()}
     for t in tickers[2:]:
@@ -123,7 +124,7 @@ def test_screen_size_filter(client):
     r = client.post("/api/screen", json={"size": "mega", "sectors": ["Technology"], "n": 3}).json()
     # Only AAPL is a mega cap in the fake data; the rest are $50B.
     assert [x["ticker"] for x in r["candidates"]] == ["AAPL"]
-    assert any("size filter" in n for n in r["notes"])
+    assert any("Only 1 stocks" in n and "company size" in n for n in r["notes"])
 
 
 def test_spread_pick_mixes_betas():

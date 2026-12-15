@@ -141,6 +141,14 @@ def _get(obj: Any, *names: str) -> Any:
     return None
 
 
+def get_market_cap(ticker: str) -> float | None:
+    """Market cap only (one light request), used by the company-size filter."""
+    try:
+        return _clean(_get(yf.Ticker(ticker).fast_info, "marketCap", "market_cap"))
+    except Exception:
+        return None
+
+
 def get_riskfree() -> float | None:
     """13-week T-bill yield (^IRX is quoted in percent, e.g. 4.2 means 4.2%)."""
     try:

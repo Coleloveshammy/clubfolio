@@ -10,8 +10,8 @@
    stronger 5-year return first; balanced: no tilt), then choose stocks spread
    evenly across the sector's beta range so the optimizer sees a mix of
    defensive and aggressive names.
-5. Company size needs market caps, which come from quotes; those are fetched
-   lazily for the stocks being considered and cached.
+5. Company size needs market caps; when a size is chosen they are fetched for the
+   pool in one parallel, cached batch and applied before slots are split.
 """
 
 from __future__ import annotations
@@ -108,6 +108,13 @@ def screen(md: MarketData, req: ScreenRequest) -> dict:
             continue
         by_sector[r["sector"]].append({**r, "beta": beta, "growth": growth, "divYield": md.trailing_yield(rec)})
 
+    if req.size != "any":
+        # One parallel, cached batch of market caps, then filter before splitting slots
+        # so sectors with no stocks of that size hand their slots to the others.
+        caps = md.market_caps([c["ticker"] for cs in by_sector.values() for c in cs])
+        for sec in by_sector:
+            by_sector[sec] = [c for c in by_sector[sec] if size_ok(req.size, caps.get(c["ticker"]))]
+
     slots = max(0, req.n - len(forced))
     live = [s for s in allowed if by_sector[s]]
     quota = {s: 0 for s in live}
@@ -134,29 +141,31 @@ def screen(md: MarketData, req: ScreenRequest) -> dict:
             keep = max(quota[s], int(len(cands) * 0.6 + 0.5))
             cands = sorted(cands, key=lambda c: -(c["growth"] or 0))[:keep]
 
-        chosen: list[dict] = []
-        remaining = list(cands)
-        # Size filter needs market caps: check quotes for the stocks we'd pick, replace failures.
-        while len(chosen) < quota[s] and remaining:
-            batch = spread_pick(remaining, quota[s] - len(chosen))
-            if req.size != "any":
-                q = md.quotes([c["ticker"] for c in batch])["quotes"]
-                good = [c for c in batch if c["ticker"] in q and size_ok(req.size, q[c["ticker"]].get("marketCap"))]
-            else:
-                good = batch
-            chosen += good
-            taken = {c["ticker"] for c in batch}
-            remaining = [c for c in remaining if c["ticker"] not in taken]
-        if len(chosen) < quota[s]:
-            notes.append(f"Only {len(chosen)} {s} stocks match your size filter.")
+        chosen = spread_pick(cands, quota[s])
         for c in chosen:
             c["reason"] = f"{s}, beta ≈ {c['beta']:.2f}" + (f", yield {c['divYield'] * 100:.1f}%" if c["divYield"] > 0 else "")
         picks += chosen
 
+    if len(picks) < max(0, req.n - len(forced)):
+        msg = f"Only {len(picks)} stocks in the S&P 500 match your filters"
+        msg += " and company size." if req.size != "any" else "."
+        if req.size == "mid":
+            msg += " The universe is large US companies, so few are under $10B."
+        notes.append(msg)
+
     uni = {r["ticker"]: r for r in load_universe()}
+    outside = [t for t in forced if t not in uni]
+    extra = md.quotes(outside)["quotes"] if outside else {}
     must = []
     for t in forced:
-        u = uni.get(t, {"ticker": t, "name": t, "sector": None, "subIndustry": None, "screens": []})
+        q = extra.get(t, {})
+        u = uni.get(t) or {
+            "ticker": t,
+            "name": q.get("name") or t,
+            "sector": q.get("sector"),
+            "subIndustry": q.get("subIndustry"),
+            "screens": [],
+        }
         why = "you own it" if t in {norm_ticker(x) for x in req.owned} else "on your consider list"
         must.append({**u, "reason": f"Included because {why}", "forced": True})
 
